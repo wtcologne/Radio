@@ -1,0 +1,310 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Radioaktivität – interaktive 16:9-Animation</title>
+  <style>
+    :root{
+      --bg1:#0f172a; --bg2:#1e293b; --panel:#0b1220cc; --glass:#0b1220aa;
+      --text:#e5e7eb; --muted:#94a3b8; --alpha:#ef4444; --beta:#3b82f6; --gamma:#a855f7;
+      --proton:#fb923c; --neutron:#cbd5e1; --paper:#fde68a; --al:#cbd5e1; --pb:#475569; --det:#22c55e;
+    }
+    *{box-sizing:border-box}
+    html,body{height:100%;margin:0;font-family: system-ui,-apple-system,Segoe UI,Roboto,Ubuntu,Cantarell,Noto Sans,Arial; background: radial-gradient(1200px 800px at 70% 20%, #0b1220 0%, var(--bg1) 55%, var(--bg2) 100%); color:var(--text)}
+    .container{display:grid; place-items:center; min-height:100vh; padding:24px}
+    .stage{position:relative; width:min(1200px,96vw); aspect-ratio:16/9; background:linear-gradient(180deg,#0a1120,#0d162a 40%,#0a1120); border-radius:24px; overflow:hidden; box-shadow:0 20px 60px rgba(2,8,23,.6), inset 0 0 0 1px rgba(148,163,184,.08)}
+    .stage::after{content:""; position:absolute; inset:0; pointer-events:none; background:radial-gradient(120% 120% at 50% 10%, #0000 0%, #0000 60%, rgba(2,6,23,.6) 100%); z-index:0}
+    /* Immer über der Vignette */
+    .stage > * { position: relative; z-index: 1 }
+
+    /* Controls */
+    .controls{position:absolute; top:16px; left:16px; display:grid; gap:10px; padding:14px 16px; width:min(360px,46%); background:var(--panel); backdrop-filter: blur(8px); border:1px solid rgba(148,163,184,.18); border-radius:16px; z-index:5}
+    .controls h2{margin:0 0 4px; font-size:14px; letter-spacing:.08em; text-transform:uppercase; color:var(--muted)}
+    .row{display:grid; grid-template-columns: 1fr auto; align-items:center; gap:10px}
+    .row label{font-size:14px}
+    .row input[type=range]{width:180px}
+    .btns{display:flex; gap:8px}
+    button{appearance:none; border:none; background:#111827; color:var(--text); padding:8px 12px; border-radius:12px; cursor:pointer; box-shadow: inset 0 0 0 1px rgba(148,163,184,.18)}
+    button:hover{filter:brightness(1.08)}
+    select{background:#111827; color:var(--text); border-radius:10px; padding:7px 10px; border:1px solid rgba(148,163,184,.18)}
+    #status{font-size:12px; color:var(--muted)}
+
+    /* Nucleus */
+    .nucleus{position:absolute; left:26%; top:50%; transform:translate(-50%,-50%); width:min(180px,12vw); height:min(180px,12vw); display:grid; place-items:center; z-index:2}
+    .core{position:relative; width:100%; height:100%; border-radius:50%; background: radial-gradient(120% 120% at 30% 30%, rgba(255,255,255,.18), rgba(255,255,255,.05) 40%, rgba(255,255,255,.0) 60%), radial-gradient(circle at 70% 70%, rgba(255,255,255,.08), rgba(255,255,255,0) 60%); box-shadow: 0 0 50px 10px rgba(168,85,247,.15), inset 0 0 30px rgba(255,255,255,.08)}
+    .nucl{position:absolute; width:22%; aspect-ratio:1; border-radius:50%; filter: drop-shadow(0 2px 6px rgba(255,255,255,.15)); animation: wobble 6s ease-in-out infinite}
+    .nucl.proton{background: radial-gradient(circle at 30% 30%, #fff7, #fff0 40%), var(--proton)}
+    .nucl.neutron{background: radial-gradient(circle at 30% 30%, #fff7, #fff0 40%), var(--neutron); color:#111}
+    @keyframes wobble { 0%,100%{ transform:translate(0,0)} 25%{ transform:translate(6%, -8%)} 50%{ transform:translate(-4%, 4%)} 75%{ transform:translate(5%, 6%)} }
+    .halo{position:absolute; inset:-16%; border-radius:50%; border:2px dashed rgba(168,85,247,.25); filter: blur(.3px); animation: spin 16s linear infinite}
+    @keyframes spin {to { transform: rotate(360deg) }}
+
+    /* Layers */
+    .layers{position:absolute; inset:0; z-index:1}
+    .layer{position:absolute; top:12%; bottom:12%; border-radius:10px; display:flex; align-items:flex-end; justify-content:center; padding-bottom:6px; font-size:12px; letter-spacing:.04em; text-transform:uppercase; color:#0b1220; box-shadow: inset 0 0 0 1px rgba(255,255,255,.15), 0 10px 30px rgba(2,8,23,.35)}
+    .paper{background:linear-gradient(#fff6 0%, #fff3 100%), var(--paper)}
+    .al{background: linear-gradient(#fff8 0%, #fff2 100%), var(--al)}
+    .pb{background: linear-gradient(#ffffff22 0%, #ffffff10 100%), var(--pb); color:#e2e8f0}
+    .det{background: linear-gradient(#ffffff44 0%, #ffffff18 100%), var(--det); color:#052e16}
+    .det.flash{animation: detect 600ms ease}
+    @keyframes detect{ 0%{box-shadow:0 0 0 0 rgba(34,197,94,.0)} 30%{box-shadow:0 0 30px 8px rgba(34,197,94,.65)} 100%{box-shadow:0 0 0 0 rgba(34,197,94,.0)} }
+
+    /* Particles */
+    .particle{position:absolute; width:12px; height:12px; border-radius:50%; pointer-events:none; transform: translate(-50%,-50%); mix-blend-mode: screen; z-index:2}
+    .alpha{background: radial-gradient(circle at 30% 30%, #fff8, #fff0 50%), var(--alpha); box-shadow:0 0 14px 6px rgba(239,68,68,.26)}
+    .beta{ background: radial-gradient(circle at 30% 30%, #fff8, #fff0 50%), var(--beta);  box-shadow:0 0 14px 6px rgba(59,130,246,.26)}
+    .gamma{background: radial-gradient(circle at 30% 30%, #fff8, #fff0 50%), var(--gamma); box-shadow:0 0 18px 8px rgba(168,85,247,.3)}
+    .label{position:absolute; transform:translateY(-160%); font-size:12px; color:var(--muted); text-shadow:0 1px 0 rgba(2,8,23,.8)}
+
+    /* Legend & ribbon */
+    .legend{position:absolute; left:16px; right:16px; bottom:14px; display:grid; grid-template-columns: repeat(3, 1fr); gap:12px; z-index:3}
+    .chip{display:grid; grid-template-columns:auto 1fr; gap:10px; align-items:center; padding:10px 12px; background:var(--glass); border-radius:14px; border:1px solid rgba(148,163,184,.18)}
+    .dot{width:14px; height:14px; border-radius:50%}
+    .alpha-dot{background:var(--alpha)} .beta-dot{background:var(--beta)} .gamma-dot{background:var(--gamma)}
+    .chip b{display:block; font-size:13px}
+    .chip small{display:block; color:var(--muted); font-size:12px; line-height:1.25}
+    .ribbon{position:absolute; right:16px; top:16px; background:var(--glass); border:1px solid rgba(148,163,184,.18); padding:10px 12px; border-radius:12px; font-size:12px; max-width:min(360px,46%); z-index:3}
+    .ribbon b{color:#e2e8f0}
+    .hint{position:absolute; left:50%; transform:translateX(-50%); top:10px; font-size:12px; color:var(--muted)}
+
+    .foot{position:absolute; right:16px; bottom:14px; font-size:12px; color:var(--muted)}
+
+    @media (max-width: 720px){
+      .controls{width:auto; right:16px}
+      .legend{grid-template-columns:1fr}
+      .ribbon{display:none}
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="stage" id="stage" aria-label="Interaktive Animation zur Radioaktivität">
+      <div class="controls" aria-label="Steuerung">
+        <h2>Simulation</h2>
+        <div class="btns">
+          <button id="playBtn" title="Start/Pause">⏵︎ Start</button>
+          <button id="clearBtn" title="Partikel entfernen">✦ Aufräumen</button>
+          <button id="fsBtn" title="Vollbild umschalten">⛶ Vollbild</button>
+        </div>
+        <div id="status" aria-live="polite">Status: <b>Gestoppt</b></div>
+        <div class="row">
+          <label for="rate">Aktivität: <span id="rateOut">6</span>/s</label>
+          <input id="rate" type="range" min="1" max="20" step="1" value="6" />
+        </div>
+        <div class="row">
+          <label for="type">Strahlentyp</label>
+          <select id="type">
+            <option value="mix">Gemischt</option>
+            <option value="alpha">α (Alpha)</option>
+            <option value="beta">β (Beta)</option>
+            <option value="gamma">γ (Gamma)</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="nucleus" aria-label="Atomkern">
+        <div class="halo"></div>
+        <div class="core" id="core">
+          <div class="nucl proton" style="left:22%; top:30%"></div>
+          <div class="nucl neutron" style="left:50%; top:18%"></div>
+          <div class="nucl proton" style="left:68%; top:38%"></div>
+          <div class="nucl neutron" style="left:36%; top:62%"></div>
+          <div class="nucl proton" style="left:58%; top:70%"></div>
+          <div class="nucl neutron" style="left:28%; top:54%"></div>
+        </div>
+        <div class="hint">Instabiler Kern emittiert Strahlung</div>
+      </div>
+
+      <div class="layers" id="layers">
+        <div class="layer paper" data-layer="paper">Papier</div>
+        <div class="layer al" data-layer="al">Aluminium</div>
+        <div class="layer pb" data-layer="pb">Blei</div>
+        <div class="layer det" data-layer="det">Detektor</div>
+      </div>
+
+      <div class="legend" aria-label="Legende">
+        <div class="chip">
+          <span class="dot alpha-dot"></span>
+          <div><b>α-Strahlung</b><small>Heliumkern (2⁺), <b>schwer</b>, geringe Reichweite. Wird schon durch <b>Papier</b> gestoppt.</small></div>
+        </div>
+        <div class="chip">
+          <span class="dot beta-dot"></span>
+          <div><b>β-Strahlung</b><small>Elektron (−) oder Positron (+), <b>leicht</b>, mittlere Reichweite. Wird durch <b>Aluminium</b> abgeschirmt.</small></div>
+        </div>
+        <div class="chip">
+          <span class="dot gamma-dot"></span>
+          <div><b>γ-Strahlung</b><small>Hochenergetisches Photon, <b>neutral</b>, hohe Durchdringung. Wird in <b>Blei</b> nur abgeschwächt.</small></div>
+        </div>
+      </div>
+
+      <div class="ribbon">
+        <b>Was passiert hier?</b><br/>
+        Der instabile Kern sendet zufällig α-, β- oder γ-Strahlung aus. α bleibt im Papier hängen, β im Aluminium; γ durchdringt sogar Blei, wird aber sichtbar abgeschwächt. Maßstab und Raten sind veranschaulicht – nicht maßstabsgetreu – aber physikalisch korrekt in der Tendenz.
+      </div>
+
+      <div class="foot">16:9-Bühne • © Lehr-Demo</div>
+    </div>
+  </div>
+
+  <script>
+    window.addEventListener('DOMContentLoaded', () => {
+      const stage = document.getElementById('stage');
+      const layersEl = document.getElementById('layers');
+      const playBtn = document.getElementById('playBtn');
+      const clearBtn = document.getElementById('clearBtn');
+      const fsBtn = document.getElementById('fsBtn');
+      const typeSel = document.getElementById('type');
+      const rateInput = document.getElementById('rate');
+      const rateOut = document.getElementById('rateOut');
+      const statusEl = document.getElementById('status');
+
+      let running = false;
+      let particles = [];
+      let last = performance.now();
+      let spawnAcc = 0;
+
+      const cfg = { center:{x:0,y:0}, layers:{}, dims:{w:0,h:0} };
+
+      function layout(){
+        const rect = stage.getBoundingClientRect();
+        cfg.dims.w = rect.width; cfg.dims.h = rect.height;
+        cfg.center.x = rect.width * 0.26; cfg.center.y = rect.height * 0.5;
+
+        const top = rect.height * 0.12; const bottom = rect.height * 0.12;
+        const height = rect.height - top - bottom; const w = rect.width;
+
+        const PAPER_W = w * 0.035, AL_W = w * 0.05, PB_W = w * 0.09, DET_W = w * 0.024;
+        const paperX = w * 0.58;
+        const alX = paperX + PAPER_W + w * 0.02;
+        const pbX = alX + AL_W + w * 0.02;
+        const detX = pbX + PB_W + w * 0.02;
+
+        const map = { paper:{x:paperX,w:PAPER_W}, al:{x:alX,w:AL_W}, pb:{x:pbX,w:PB_W}, det:{x:detX,w:DET_W} };
+        cfg.layers = {
+          paper:{start:paperX, end:paperX+PAPER_W},
+          al:{start:alX, end:alX+AL_W},
+          pb:{start:pbX, end:pbX+PB_W},
+          det:{start:detX, end:detX+DET_W}
+        };
+
+        for(const [key,val] of Object.entries(map)){
+          const el = layersEl.querySelector(`[data-layer="${key}"]`);
+          el.style.left = val.x + 'px';
+          el.style.width = val.w + 'px';
+          el.style.top = top + 'px';
+          el.style.height = height + 'px';
+        }
+      }
+
+      function pickType(){
+        const v = typeSel.value;
+        if(v!=='mix') return v;
+        const r = Math.random();
+        return r<0.333 ? 'alpha' : r<0.666 ? 'beta' : 'gamma';
+        }
+
+      function setPos(el,x,y){ el.style.left = x+"px"; el.style.top = y+"px"; }
+
+      function spawnOne(){
+        const t = pickType();
+        const el = document.createElement('div');
+        el.className = `particle ${t}`;
+        const label = document.createElement('div');
+        label.className = 'label';
+        label.textContent = t==='alpha'?'α':t==='beta'?'β':'γ';
+        el.appendChild(label);
+        stage.appendChild(el);
+
+        const angle = (Math.random()*0.7 - 0.35);
+        const baseSpeed = t==='alpha'? 120 : t==='beta'? 190 : 260;
+        const speed = baseSpeed*(0.85 + Math.random()*0.3);
+        const vel = { x: Math.cos(angle)*speed, y: Math.sin(angle)*speed };
+
+        const p = { type:t, x:cfg.center.x+(Math.random()*8-4), y:cfg.center.y+(Math.random()*8-4),
+                    vx:vel.x, vy:vel.y, alive:true, opacity:1, el, stopped:false };
+        setPos(el, p.x, p.y);
+        particles.push(p);
+      }
+
+      function stopAndFade(p,msg){
+        if(p.stopped) return;
+        p.stopped = true; p.vx=0; p.vy=0;
+        const lab = p.el.querySelector('.label'); if(lab) lab.textContent += ' • ' + msg;
+        let t=0; const fade=()=>{ if(!p.alive) return; t+=16; p.el.style.opacity = String(Math.max(0,1-t/700)); if(t<700) requestAnimationFrame(fade); else kill(p); };
+        requestAnimationFrame(fade);
+      }
+      function softFade(p){
+        let t=0; const fade=()=>{ if(!p.alive) return; t+=16; p.el.style.opacity = String(Math.max(0,p.opacity - t/1200)); if(t<1200) requestAnimationFrame(fade); else kill(p); };
+        requestAnimationFrame(fade);
+      }
+      function kill(p){ p.alive=false; if(p.el&&p.el.parentNode) p.el.parentNode.removeChild(p.el); }
+
+      function flashDetector(){
+        const det = layersEl.querySelector('[data-layer="det"]');
+        det.classList.remove('flash'); void det.offsetWidth; det.classList.add('flash');
+      }
+
+      function update(dt){
+        const rate = +rateInput.value;
+        spawnAcc += dt*rate;
+        while(spawnAcc >= 1){ spawnOne(); spawnAcc -= 1; }
+
+        const L = cfg.layers;
+        for(let i=particles.length-1;i>=0;i--){
+          const p = particles[i];
+          if(!p.alive){ particles.splice(i,1); continue; }
+          if(!p.stopped){
+            p.x += p.vx*dt; p.y += p.vy*dt;
+            if(p.x>cfg.dims.w+40 || p.y<-40 || p.y>cfg.dims.h+40){ kill(p); continue; }
+            const prevX = p.x - p.vx*dt;
+            if(p.type==='alpha' && prevX < L.paper.start && p.x >= L.paper.start) stopAndFade(p,'gestoppt durch Papier');
+            if(p.type==='beta'  && prevX < L.al.start    && p.x >= L.al.start)   stopAndFade(p,'gestoppt durch Aluminium');
+            if(p.type==='gamma'){
+              const insidePb = p.x>=L.pb.start && p.x<=L.pb.end;
+              if(insidePb){ p.opacity *= Math.exp(-2.5*dt); p.el.style.opacity = p.opacity; }
+            }
+            if(prevX < L.det.start && p.x >= L.det.start){
+              flashDetector();
+              if(p.type==='gamma') softFade(p); else stopAndFade(p,'registriert');
+            }
+          }
+          setPos(p.el,p.x,p.y);
+        }
+      }
+
+      function loop(now){
+        const dt = Math.min(0.05, (now-last)/1000);
+        last = now;
+        if(running) update(dt);
+        requestAnimationFrame(loop);
+      }
+
+      // UI
+      playBtn.addEventListener('click', ()=>{
+        running = !running;
+        playBtn.textContent = running? '⏸︎ Pause' : '⏵︎ Start';
+        playBtn.setAttribute('aria-pressed', running);
+        if(statusEl) statusEl.innerHTML = 'Status: <b>'+(running?'Läuft':'Gestoppt')+'</b>';
+        if(running){ for(let i=0;i<8;i++) spawnOne(); }
+      });
+      clearBtn.addEventListener('click', ()=>{ particles.forEach(kill); particles=[]; });
+      fsBtn.addEventListener('click', ()=>{ const el=stage; if(!document.fullscreenElement){ el.requestFullscreen?.(); } else { document.exitFullscreen?.(); }});
+      rateInput.addEventListener('input', ()=> rateOut.textContent = rateInput.value);
+
+      // Layout & Start
+      layout(); window.addEventListener('resize', layout);
+      requestAnimationFrame(loop);
+
+      // Fallback, falls rAF gedrosselt ist (z.B. in Sandbox-Umgebungen)
+      setInterval(()=> {
+        if(!running) return;
+        const now = performance.now();
+        if(now - last > 200){ update(0.016); last = now; }
+      }, 100);
+
+      rateOut.textContent = rateInput.value;
+    });
+  </script>
+</body>
+</html>
